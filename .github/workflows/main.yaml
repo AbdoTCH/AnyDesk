@@ -1,0 +1,66 @@
+name: Windows Cloud PC - Anydesk
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Start Building...
+    runs-on: windows-latest
+    timeout-minutes: 9999
+    
+    steps:
+      - name: Downloading & Installing Essentials
+        run: |
+          Invoke-WebRequest -Uri "https://www.dropbox.com/scl/fi/7eiczvgil84czu55dxep3/Downloads.bat?rlkey=wzdc1wxjsph2b7r0atplmdz3p&dl=1" -OutFile "Downloads.bat"
+          cmd /c Downloads.bat
+
+      - name: Log In To AnyDesk
+        run: cmd /c start.bat
+
+      - name: KEEP ALIVE - PREVENT TERMINATION
+        run: |
+          Write-Host "======================================" -ForegroundColor Green
+          Write-Host "WINDOWS CLOUD PC IS NOW ACTIVE" -ForegroundColor Green
+          Write-Host "AnyDesk is running and accessible" -ForegroundColor Green
+          Write-Host "This session will stay alive indefinitely" -ForegroundColor Green
+          Write-Host "======================================" -ForegroundColor Green
+          
+          # Display AnyDesk ID if available
+          $anydeskPath = "C:\Program Files (x86)\AnyDesk\AnyDesk.exe"
+          if (Test-Path $anydeskPath) {
+            Write-Host "AnyDesk installed at: $anydeskPath" -ForegroundColor Yellow
+          }
+          
+          # Create a persistent keep-alive mechanism
+          $keepAlive = @"
+while (`$true) {
+    # Keep the session alive with periodic output
+    `$timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    Write-Host "[`$timestamp] Windows Cloud PC Active - AnyDesk Running" -ForegroundColor Cyan
+    
+    # Verify AnyDesk is still running, restart if needed
+    `$anydesk = Get-Process -Name "AnyDesk" -ErrorAction SilentlyContinue
+    if (-not `$anydesk) {
+        Write-Host "AnyDesk stopped! Attempting to restart..." -ForegroundColor Red
+        if (Test-Path "C:\Program Files (x86)\AnyDesk\AnyDesk.exe") {
+            Start-Process "C:\Program Files (x86)\AnyDesk\AnyDesk.exe" -WindowStyle Hidden
+        } elseif (Test-Path "C:\Program Files\AnyDesk\AnyDesk.exe") {
+            Start-Process "C:\Program Files\AnyDesk\AnyDesk.exe" -WindowStyle Hidden
+        } else {
+            Write-Host "AnyDesk executable not found!" -ForegroundColor Red
+        }
+    }
+    
+    # Keep network connection alive
+    Test-Connection -ComputerName 8.8.8.8 -Count 1 -Quiet
+    
+    # Prevent GitHub from timing out
+    Start-Sleep -Seconds 60
+}
+"@
+          
+          # Execute the keep-alive script
+          Invoke-Expression $keepAlive
+          
+        shell: pwsh
